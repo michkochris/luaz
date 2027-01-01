@@ -130,6 +130,32 @@ void luaz_obj_free_all(luaz_state_t *L) {
                 free(box);
                 break;
             }
+            case LUAZ_OBJ_CORO: {
+                luaz_coro_t *co = (luaz_coro_t *)cur;
+                free(co->saved_stack);
+                free(co->saved_frames);
+                free(co);
+                break;
+            }
+            case LUAZ_OBJ_FILE: {
+                luaz_file_box_t *fb = (luaz_file_box_t *)cur;
+                if (fb->fp && !fb->closed) {
+                    fclose((FILE *)fb->fp);
+                    fb->fp = NULL;
+                    fb->closed = 1;
+                }
+                free(fb);
+                break;
+            }
+            case LUAZ_OBJ_PROG_REF: {
+                luaz_prog_box_t *pb = (luaz_prog_box_t *)cur;
+                if (pb->prog) {
+                    luaz_prog_destroy(pb->prog);
+                    pb->prog = NULL;
+                }
+                free(pb);
+                break;
+            }
             default:
                 free(cur);
                 break;

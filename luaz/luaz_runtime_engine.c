@@ -718,6 +718,10 @@ static luaz_status_t lz_vm_run_to_depth(luaz_state_t *L, utility_u32_t stop_dept
     return LUAZ_OK;
 }
 
+luaz_status_t luaz_vm_run_to_depth(luaz_state_t *L, utility_u32_t stop_depth) {
+    return lz_vm_run_to_depth(L, stop_depth);
+}
+
 luaz_status_t luaz_vm_call_value(luaz_state_t *L, utility_u32_t func_idx,
                                  utility_u32_t nargs, int nresults) {
     luaz_val_t fn;
@@ -962,6 +966,7 @@ LUAZ_API luaz_state_t *luaz_state_new(const luaz_prog_t *prog) {
     if (!L) return NULL;
     L->prog = prog;
     L->max_steps = LUAZ_DEFAULT_MAX_STEPS;
+    L->allow_io = 1;
 
     L->globals = luaz_tbl_new(L);
     if (!L->globals) {
@@ -972,7 +977,9 @@ LUAZ_API luaz_state_t *luaz_state_new(const luaz_prog_t *prog) {
     (void)luaz_tbl_rawset_cstr(L, L->globals, "_G", &gv);
 
     if (luaz_register_core_libs(L) != LUAZ_OK ||
-        luaz_register_cdef_lib(L) != LUAZ_OK) {
+        luaz_register_cdef_lib(L) != LUAZ_OK ||
+        luaz_register_coroutine_lib(L) != LUAZ_OK ||
+        luaz_register_module_lib(L) != LUAZ_OK) {
         luaz_state_destroy(L);
         return NULL;
     }
@@ -1000,6 +1007,11 @@ LUAZ_API void luaz_state_destroy(luaz_state_t *L) {
     /* Step 2: Deterministically free all state-owned heap objects (cycle-safe) */
     L->open_upvals = NULL;
     luaz_obj_free_all(L);
+    for (i = 0; i < (int)L->search_path_count; i++) {
+        free(L->search_paths[i]);
+        L->search_paths[i] = NULL;
+    }
+    L->search_path_count = 0U;
     /* Step 3: Close any Stage-2 dlopen handles in strict REVERSE order */
     if (L->dl_close_fn) {
         for (i = (int)L->dl_handle_count - 1; i >= 0; i--) {
@@ -1243,4 +1255,29 @@ LUAZ_API luaz_status_t luaz_pcall(luaz_state_t *L, int nargs, int nresults) {
         (void)luaz_push_cstr(L, L->has_err ? L->err_msg : "runtime error");
     }
     return st;
+}
+
+LUAZ_API luaz_status_t luaz_state_add_search_path(luaz_state_t *L, const char *dir) {
+    size_t n;
+    char *cp;
+    if (!L || !dir || dir[0] == '\0') return LUAZ_ERR_INVALID;
+    if (L->search_path_count >= LUAZ_MAX_SEARCH_PATHS) return LUAZ_ERR_OOM;
+    n = strlen(dir);
+    cp = (char *)malloc(n + 1U);
+    if (!cp) return LUAZ_ERR_OOM;
+    memcpy(cp, dir, n + 1U);
+    L->search_paths[L->search_path_count++] = cp;
+    return LUAZ_OK;
+}
+
+LUAZ_API void luaz_state_set_io_policy(luaz_state_t *L, int allow_io) {
+    if (L) L->allow_io = allow_io ? 1 : 0;
+}
+
+LUAZ_API void luaz_state_set_env_provider(luaz_state_t *L, luaz_env_getter_fn_t fn) {
+    if (L) L->env_getter = fn;
+}
+
+LUAZ_API void luaz_state_set_c_loader(luaz_state_t *L, luaz_c_mod_loader_fn_t fn) {
+    if (L) L->c_mod_loader = fn;
 }

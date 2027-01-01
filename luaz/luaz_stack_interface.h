@@ -40,6 +40,7 @@ extern "C" {
 typedef utility_i32_t luaz_status_t;
 
 #define LUAZ_OK            ((utility_i32_t)0)
+#define LUAZ_YIELD         ((utility_i32_t)1)
 #define LUAZ_ERR_RUNTIME   ((utility_i32_t)-1)
 #define LUAZ_ERR_SYNTAX    ((utility_i32_t)-2)
 #define LUAZ_ERR_OOM       ((utility_i32_t)-3)
@@ -178,6 +179,17 @@ LUAZ_API luaz_status_t luaz_register_module(
     luaz_state_t *L,
     const luaz_module_desc_t *desc
 );
+
+/* ============================================================================
+ * Phase 4 Sandbox & Module Loader Configuration (Zero getenv() inside libluaz)
+ * ============================================================================ */
+typedef const char *(*luaz_env_getter_fn_t)(const char *name);
+typedef luaz_status_t (*luaz_c_mod_loader_fn_t)(luaz_state_t *L, const char *so_path, const char *mod_name);
+
+LUAZ_API luaz_status_t luaz_state_add_search_path(luaz_state_t *L, const char *dir);
+LUAZ_API void          luaz_state_set_io_policy(luaz_state_t *L, int allow_io);
+LUAZ_API void          luaz_state_set_env_provider(luaz_state_t *L, luaz_env_getter_fn_t fn);
+LUAZ_API void          luaz_state_set_c_loader(luaz_state_t *L, luaz_c_mod_loader_fn_t fn);
 
 #ifdef __cplusplus
 }

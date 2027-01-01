@@ -111,9 +111,17 @@ static char *lz_dyn_read_file(const char *path, size_t *out_len) {
     return buf;
 }
 
+static const char *lz_dyn_cli_getenv(const char *name) {
+    return name ? getenv(name) : NULL;
+}
+
 int main(int argc, char **argv) {
     const char *eval_str = NULL;
     const char *file_path = NULL;
+    const char *inc_dirs[16];
+    int n_inc = 0;
+    int no_env = 0;
+    int no_io = 0;
     char *file_buf = NULL;
     const char *src = NULL;
     size_t src_len = 0U;
@@ -136,6 +144,15 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--version") == 0) {
             lz_dyn_print_banner(stdout);
             return 0;
+        } else if (strcmp(argv[i], "--no-env") == 0) {
+            no_env = 1;
+        } else if (strcmp(argv[i], "--no-io") == 0) {
+            no_io = 1;
+        } else if (strcmp(argv[i], "-I") == 0 && i + 1 < argc) {
+            if (n_inc < 16) inc_dirs[n_inc++] = argv[++i];
+            else i++;
+        } else if (strncmp(argv[i], "-I", 2) == 0 && argv[i][2] != '\0') {
+            if (n_inc < 16) inc_dirs[n_inc++] = argv[i] + 2;
         } else if (strcmp(argv[i], "-e") == 0 && i + 1 < argc) {
             eval_str = argv[++i];
         } else {
@@ -172,6 +189,28 @@ int main(int argc, char **argv) {
     if (!L) {
         luaz_prog_destroy(prog);
         return 1;
+    }
+    luaz_state_set_io_policy(L, no_io ? 0 : 1);
+    if (!no_env) {
+        const char *envp = getenv("LUAZ_PATH");
+        luaz_state_set_env_provider(L, lz_dyn_cli_getenv);
+        if (envp && envp[0] != '\0') {
+            const char *p = envp;
+            while (*p != '\0') {
+                char seg[256];
+                size_t n = 0U;
+                while (*p != '\0' && *p != ':' && *p != ';') {
+                    if (n + 1U < sizeof(seg)) seg[n++] = *p;
+                    p++;
+                }
+                seg[n] = '\0';
+                if (n > 0U) (void)luaz_state_add_search_path(L, seg);
+                if (*p == ':' || *p == ';') p++;
+            }
+        }
+    }
+    for (i = 0; i < n_inc; i++) {
+        (void)luaz_state_add_search_path(L, inc_dirs[i]);
     }
 
     st = luaz_register_dynamic_libs(L);

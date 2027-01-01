@@ -98,7 +98,7 @@ TARGET_LUAZ    = $(BIN_DIR)/luaz
 TARGET_LUAZ_DY = $(BIN_DIR)/luaz-dynamic
 
 .DEFAULT_GOAL := all
-.PHONY: all musl-all static shared luaz luaz-dynamic strip install uninstall check-purity audit-layer0 test-luaz test-luaz-dynamic test-luaz-tsan clean clean-all
+.PHONY: all musl-all static shared luaz luaz-dynamic strip install uninstall check-purity audit-layer0 test-luaz test-luaz-dynamic test-luaz-tsan test-luaz-full test-luaz-abi clean clean-all
 
 ifeq ($(STATIC),1)
 all: check-purity static luaz
@@ -209,6 +209,20 @@ test-luaz-tsan: $(TEST_DIR)/test_luaz_tsan.c $(TARGET_L0_A)
 		-pthread -lm -o $(BIN_DIR)/test_luaz_tsan
 	@TSAN_OPTIONS=halt_on_error=1 $(BIN_DIR)/test_luaz_tsan
 	@rm -f $(BIN_DIR)/test_luaz_tsan
+
+test-luaz-full: $(TEST_DIR)/test_luaz_full.c $(TARGET_LUAZ_A) $(TARGET_L0_A)
+	@mkdir -p $(BIN_DIR)
+	@printf "$(C_CYAN)$(C_BOLD)==> [luaz -O3] Running Phase 4 Full luaz (coroutines, require, os/io, sandbox) suite...$(C_RESET)\n"
+	@$(CC) $(CFLAGS) $(TEST_DIR)/test_luaz_full.c $(TARGET_LUAZ_A) $(TARGET_L0_A) -lm $(STATIC_FLAGS) -o $(BIN_DIR)/test_luaz_full
+	@$(BIN_DIR)/test_luaz_full
+	@rm -f $(BIN_DIR)/test_luaz_full
+
+test-luaz-abi: examples/embed_luaz_cc.cc luaz.hpp $(TARGET_LUAZ_A) $(TARGET_L0_A)
+	@mkdir -p $(BIN_DIR)
+	@printf "$(C_CYAN)$(C_BOLD)==> [luaz C++20] Verifying header-only luaz.hpp RAII wrapper (g++ -std=c++20)...$(C_RESET)\n"
+	@g++ -std=c++20 -Wall -Wextra -Werror -O2 -I. examples/embed_luaz_cc.cc $(TARGET_LUAZ_A) $(TARGET_L0_A) -lm -o $(BIN_DIR)/embed_luaz_cc
+	@$(BIN_DIR)/embed_luaz_cc
+	@rm -f $(BIN_DIR)/embed_luaz_cc
 
 strip:
 	@printf "$(C_CYAN)$(C_BOLD)==> [luaz] Stripping staged binaries and shared libraries in $(INSTALL_DIR)/...$(C_RESET)\n"

@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static luaz_val_t lz_arg_val(const luaz_state_t *L, int idx) {
     utility_u32_t base = (L->frame_count > 0U) ? L->frames[L->frame_count - 1U].base : 0U;
@@ -877,6 +878,200 @@ static luaz_status_t lz_set_fn(luaz_state_t *L, luaz_table_t *t, const char *nam
     return luaz_tbl_rawset_cstr(L, t, name, &v);
 }
 
+/* ============================================================================
+ * Sandboxed os & io Libraries (Zero getenv() inside libluaz; --no-io gated)
+ * ============================================================================ */
+static luaz_status_t lz_os_clock(luaz_state_t *L) {
+    double c = (double)clock() / (double)CLOCKS_PER_SEC;
+    return luaz_push_f64(L, c);
+}
+
+static luaz_status_t lz_os_time(luaz_state_t *L) {
+    return luaz_push_i64(L, (utility_i64_t)time(NULL));
+}
+
+static luaz_status_t lz_os_difftime(luaz_state_t *L) {
+    double t2 = 0.0, t1 = 0.0;
+    if (luaz_to_f64(L, 1, &t2) != LUAZ_OK || luaz_to_f64(L, 2, &t1) != LUAZ_OK) {
+        return LUAZ_ERR_TYPE;
+    }
+    return luaz_push_f64(L, t2 - t1);
+}
+
+static luaz_status_t lz_os_getenv(luaz_state_t *L) {
+    const char *k = NULL;
+    const char *v = NULL;
+    if (luaz_to_cstr(L, 1, &k) != LUAZ_OK || !k) return LUAZ_ERR_TYPE;
+    if (!L->env_getter) return luaz_push_nil(L);
+    v = L->env_getter(k);
+    if (!v) return luaz_push_nil(L);
+    return luaz_push_cstr(L, v);
+}
+
+static luaz_file_box_t *lz_file_from_self(luaz_state_t *L) {
+    utility_u32_t base;
+    luaz_val_t self, fv;
+    if (luaz_gettop(L) < 1) return NULL;
+    base = (L->frame_count > 0U) ? L->frames[L->frame_count - 1U].base : 0U;
+    self = L->stack[base];
+    if (self.type != LUAZ_TTABLE || !self.u.tbl) return NULL;
+    fv = luaz_tbl_rawget_cstr(self.u.tbl, "__fp");
+    if (fv.type != LUAZ_TOPAQUE || fv.u.opq.tag != LUAZ_FILE_TAG) return NULL;
+    return (luaz_file_box_t *)fv.u.opq.ptr;
+}
+
+static luaz_status_t lz_file_write(luaz_state_t *L) {
+    luaz_file_box_t *fb = lz_file_from_self(L);
+    int argc = luaz_gettop(L);
+    int i;
+    if (!fb || fb->closed || !fb->fp) {
+        (void)luaz_push_nil(L);
+        (void)luaz_push_cstr(L, "attempt to use a closed file");
+        return LUAZ_OK;
+    }
+    for (i = 2; i <= argc; i++) {
+        utility_slice_t sl;
+        if (luaz_to_slice(L, i, &sl) != LUAZ_OK) return LUAZ_ERR_TYPE;
+        if (sl.len > 0U) {
+            if (fwrite(sl.data, 1U, sl.len, (FILE *)fb->fp) != sl.len) {
+                (void)luaz_push_nil(L);
+                (void)luaz_push_cstr(L, "write failed");
+                return LUAZ_OK;
+            }
+        }
+    }
+    return luaz_push_bool(L, 1);
+}
+
+static luaz_status_t lz_file_read(luaz_state_t *L) {
+    luaz_file_box_t *fb = lz_file_from_self(L);
+    FILE *fp;
+    const char *mode = "*l";
+    utility_i64_t nbytes = -1;
+
+    if (!fb || fb->closed || !fb->fp) {
+        (void)luaz_push_nil(L);
+        (void)luaz_push_cstr(L, "attempt to use a closed file");
+        return LUAZ_OK;
+    }
+    fp = (FILE *)fb->fp;
+    if (luaz_gettop(L) >= 2) {
+        if (luaz_type(L, 2) == LUAZ_TINT || luaz_type(L, 2) == LUAZ_TFLOAT) {
+            (void)luaz_to_i64(L, 2, &nbytes);
+        } else {
+            (void)luaz_to_cstr(L, 2, &mode);
+        }
+    }
+    if (nbytes >= 0) {
+        size_t cap = (size_t)nbytes;
+        char *buf = (char *)malloc(cap > 0U ? cap : 1U);
+        size_t nr;
+        utility_slice_t sl;
+        luaz_status_t st;
+        if (!buf) return LUAZ_ERR_OOM;
+        nr = (cap > 0U) ? fread(buf, 1U, cap, fp) : 0U;
+        if (nr == 0U && cap > 0U) { free(buf); return luaz_push_nil(L); }
+        sl.data = buf;
+        sl.len = nr;
+        st = luaz_push_slice(L, sl);
+        free(buf);
+        return st;
+    }
+    if (mode && (strcmp(mode, "*a") == 0 || strcmp(mode, "a") == 0)) {
+        size_t cap = 256U;
+        size_t len = 0U;
+        char *buf = (char *)malloc(cap);
+        size_t nr;
+        utility_slice_t sl;
+        luaz_status_t st;
+        if (!buf) return LUAZ_ERR_OOM;
+        for (;;) {
+            if (len + 256U > cap) {
+                char *nb;
+                if (cap >= (8U * 1024U * 1024U)) break;
+                cap *= 2U;
+                nb = (char *)realloc(buf, cap);
+                if (!nb) { free(buf); return LUAZ_ERR_OOM; }
+                buf = nb;
+            }
+            nr = fread(buf + len, 1U, cap - len, fp);
+            len += nr;
+            if (nr == 0U) break;
+        }
+        sl.data = buf;
+        sl.len = len;
+        st = luaz_push_slice(L, sl);
+        free(buf);
+        return st;
+    }
+    {
+        char line[1024];
+        size_t n;
+        if (!fgets(line, (int)sizeof(line), fp)) return luaz_push_nil(L);
+        n = strlen(line);
+        while (n > 0U && (line[n - 1U] == '\n' || line[n - 1U] == '\r')) n--;
+        {
+            utility_slice_t sl;
+            sl.data = line;
+            sl.len = n;
+            return luaz_push_slice(L, sl);
+        }
+    }
+}
+
+static luaz_status_t lz_file_close(luaz_state_t *L) {
+    luaz_file_box_t *fb = lz_file_from_self(L);
+    if (!fb) return luaz_push_nil(L);
+    if (!fb->closed && fb->fp) {
+        fclose((FILE *)fb->fp);
+        fb->fp = NULL;
+        fb->closed = 1;
+    }
+    return luaz_push_bool(L, 1);
+}
+
+static luaz_status_t lz_io_open(luaz_state_t *L) {
+    const char *path = NULL;
+    const char *mode = "r";
+    FILE *fp;
+    luaz_file_box_t *fb;
+    luaz_table_t *ft;
+    luaz_val_t v;
+
+    if (!L->allow_io) {
+        (void)luaz_push_nil(L);
+        (void)luaz_push_cstr(L, "io disabled (--no-io)");
+        return LUAZ_OK;
+    }
+    if (luaz_to_cstr(L, 1, &path) != LUAZ_OK || !path) return LUAZ_ERR_TYPE;
+    if (luaz_gettop(L) >= 2 && luaz_type(L, 2) != LUAZ_TNIL) {
+        if (luaz_to_cstr(L, 2, &mode) != LUAZ_OK || !mode) return LUAZ_ERR_TYPE;
+    }
+    fp = fopen(path, mode);
+    if (!fp) {
+        (void)luaz_push_nil(L);
+        (void)luaz_push_cstr(L, "cannot open file");
+        return LUAZ_OK;
+    }
+    fb = (luaz_file_box_t *)calloc(1U, sizeof(luaz_file_box_t));
+    if (!fb) { fclose(fp); return LUAZ_ERR_OOM; }
+    fb->fp = fp;
+    fb->closed = 0;
+    luaz_obj_link(L, &fb->hdr, LUAZ_OBJ_FILE);
+
+    ft = luaz_tbl_new(L);
+    if (!ft) return LUAZ_ERR_OOM;
+    v = luaz_val_opaque(LUAZ_FILE_TAG, fb);
+    (void)luaz_tbl_rawset_cstr(L, ft, "__fp", &v);
+    (void)lz_set_fn(L, ft, "read",  lz_file_read);
+    (void)lz_set_fn(L, ft, "write", lz_file_write);
+    (void)lz_set_fn(L, ft, "close", lz_file_close);
+
+    if (L->top >= LUAZ_STACK_MAX) return LUAZ_ERR_STACK;
+    L->stack[L->top++] = luaz_val_tbl(ft);
+    return LUAZ_OK;
+}
+
 luaz_status_t luaz_register_core_libs(luaz_state_t *L) {
     luaz_table_t *st, *tt, *mt, *bt;
     luaz_val_t tv;
@@ -956,6 +1151,27 @@ luaz_status_t luaz_register_core_libs(luaz_state_t *L) {
     (void)lz_set_fn(L, bt, "rshift", lz_bit_rshift);
     tv = luaz_val_tbl(bt);
     (void)luaz_tbl_rawset_cstr(L, L->globals, "bit32", &tv);
+
+    /* os (sandboxed: zero getenv() inside libluaz; uses CLI-injected env_getter) */
+    {
+        luaz_table_t *ot = luaz_tbl_new(L);
+        if (!ot) return LUAZ_ERR_OOM;
+        (void)lz_set_fn(L, ot, "clock",    lz_os_clock);
+        (void)lz_set_fn(L, ot, "time",     lz_os_time);
+        (void)lz_set_fn(L, ot, "difftime", lz_os_difftime);
+        (void)lz_set_fn(L, ot, "getenv",   lz_os_getenv);
+        tv = luaz_val_tbl(ot);
+        (void)luaz_tbl_rawset_cstr(L, L->globals, "os", &tv);
+    }
+
+    /* io (sandboxed: fail-closed when !L->allow_io, binary-safe \0 slices) */
+    {
+        luaz_table_t *iot = luaz_tbl_new(L);
+        if (!iot) return LUAZ_ERR_OOM;
+        (void)lz_set_fn(L, iot, "open", lz_io_open);
+        tv = luaz_val_tbl(iot);
+        (void)luaz_tbl_rawset_cstr(L, L->globals, "io", &tv);
+    }
 
     return LUAZ_OK;
 }

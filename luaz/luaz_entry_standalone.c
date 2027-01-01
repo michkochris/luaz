@@ -114,11 +114,42 @@ static char *lz_read_file_all(const char *path, size_t *out_len) {
     return buf;
 }
 
-static int lz_run_source(const char *src, size_t len, const char *name) {
+static const char *lz_cli_getenv(const char *name) {
+    return name ? getenv(name) : NULL;
+}
+
+static void lz_cli_add_env_paths(luaz_state_t *L) {
+    const char *envp = getenv("LUAZ_PATH");
+    const char *p;
+    if (!envp || envp[0] == '\0') return;
+    p = envp;
+    while (*p != '\0') {
+        char seg[256];
+        size_t n = 0U;
+        while (*p != '\0' && *p != ':' && *p != ';') {
+            if (n + 1U < sizeof(seg)) seg[n++] = *p;
+            p++;
+        }
+        seg[n] = '\0';
+        if (n > 0U) (void)luaz_state_add_search_path(L, seg);
+        if (*p == ':' || *p == ';') p++;
+    }
+}
+
+static int lz_run_source(
+    const char *src,
+    size_t len,
+    const char *name,
+    const char *const *inc_dirs,
+    int n_inc,
+    int no_env,
+    int no_io
+) {
     luaz_prog_t *prog = NULL;
     luaz_state_t *L;
     char err_buf[256];
     luaz_status_t st;
+    int k;
 
     err_buf[0] = '\0';
     st = luaz_prog_compile(src, len, name, &prog, err_buf, sizeof(err_buf));
@@ -131,6 +162,14 @@ static int lz_run_source(const char *src, size_t len, const char *name) {
         luaz_prog_destroy(prog);
         fprintf(stderr, "luaz: failed to create VM state\n");
         return 1;
+    }
+    luaz_state_set_io_policy(L, no_io ? 0 : 1);
+    if (!no_env) {
+        luaz_state_set_env_provider(L, lz_cli_getenv);
+        lz_cli_add_env_paths(L);
+    }
+    for (k = 0; k < n_inc; k++) {
+        (void)luaz_state_add_search_path(L, inc_dirs[k]);
     }
     st = luaz_state_run(L);
     if (st != LUAZ_OK) {
@@ -150,6 +189,10 @@ int main(int argc, char **argv) {
     int i;
     const char *eval_code = NULL;
     const char *script_path = NULL;
+    const char *inc_dirs[16];
+    int n_inc = 0;
+    int no_env = 0;
+    int no_io = 0;
 
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
@@ -160,7 +203,16 @@ int main(int argc, char **argv) {
             lz_print_banner(stdout);
             return 0;
         }
-        if (strcmp(argv[i], "-e") == 0) {
+        if (strcmp(argv[i], "--no-env") == 0) {
+            no_env = 1;
+        } else if (strcmp(argv[i], "--no-io") == 0) {
+            no_io = 1;
+        } else if (strcmp(argv[i], "-I") == 0 && i + 1 < argc) {
+            if (n_inc < 16) inc_dirs[n_inc++] = argv[++i];
+            else i++;
+        } else if (strncmp(argv[i], "-I", 2) == 0 && argv[i][2] != '\0') {
+            if (n_inc < 16) inc_dirs[n_inc++] = argv[i] + 2;
+        } else if (strcmp(argv[i], "-e") == 0) {
             if (i + 1 >= argc) {
                 fprintf(stderr, "luaz: -e requires code argument\n");
                 return 2;
@@ -172,7 +224,8 @@ int main(int argc, char **argv) {
     }
 
     if (eval_code) {
-        return lz_run_source(eval_code, strlen(eval_code), "<cmdline>");
+        return lz_run_source(eval_code, strlen(eval_code), "<cmdline>",
+                             inc_dirs, n_inc, no_env, no_io);
     }
     if (script_path) {
         size_t len = 0U;
@@ -182,7 +235,7 @@ int main(int argc, char **argv) {
             fprintf(stderr, "luaz: cannot open '%s'\n", script_path);
             return 1;
         }
-        rc = lz_run_source(buf, len, script_path);
+        rc = lz_run_source(buf, len, script_path, inc_dirs, n_inc, no_env, no_io);
         free(buf);
         return rc;
     }

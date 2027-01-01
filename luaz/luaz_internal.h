@@ -39,7 +39,10 @@ typedef enum {
     LUAZ_OBJ_TABLE    = 2,
     LUAZ_OBJ_CLOSURE  = 3,
     LUAZ_OBJ_UPVAL    = 4,
-    LUAZ_OBJ_CDEF_REG = 5
+    LUAZ_OBJ_CDEF_REG = 5,
+    LUAZ_OBJ_CORO     = 6,
+    LUAZ_OBJ_FILE     = 7,
+    LUAZ_OBJ_PROG_REF = 8
 } luaz_obj_kind_t;
 
 typedef struct luaz_obj_hdr_s {
@@ -97,6 +100,47 @@ typedef struct luaz_cdef_box_s {
     luaz_obj_hdr_t          hdr;
     utility_cdef_registry_t reg;
 } luaz_cdef_box_t;
+
+#define LUAZ_CORO_TAG          ((utility_u64_t)0x4C5A434F524F3031UL)
+#define LUAZ_FILE_TAG          ((utility_u64_t)0x4C5A46494C453031UL)
+#define LUAZ_MAX_SEARCH_PATHS  32U
+#define LUAZ_CORO_STACK_MAX    512U
+#define LUAZ_CORO_FRAMES_MAX   32U
+#define LUAZ_CORO_YIELD_MAX    16U
+
+typedef enum {
+    LUAZ_CORO_SUSPENDED = 0,
+    LUAZ_CORO_RUNNING   = 1,
+    LUAZ_CORO_NORMAL    = 2,
+    LUAZ_CORO_DEAD      = 3
+} luaz_coro_status_t;
+
+typedef struct luaz_coro_s {
+    luaz_obj_hdr_t     hdr;
+    luaz_coro_status_t status;
+    int                started;
+    luaz_closure_t    *entry_cl;
+    luaz_val_t        *saved_stack;
+    utility_u32_t      saved_top;
+    void              *saved_frames; /* luaz_frame_t[LUAZ_CORO_FRAMES_MAX] */
+    utility_u32_t      saved_frame_count;
+    luaz_upval_t      *saved_open_upvals;
+    utility_u32_t      yield_ret_base;
+    int                yield_nresults;
+    luaz_val_t         yield_vals[LUAZ_CORO_YIELD_MAX];
+    utility_u32_t      yield_count;
+} luaz_coro_t;
+
+typedef struct luaz_file_box_s {
+    luaz_obj_hdr_t hdr;
+    void          *fp; /* FILE* */
+    int            closed;
+} luaz_file_box_t;
+
+typedef struct luaz_prog_box_s {
+    luaz_obj_hdr_t hdr;
+    luaz_prog_t   *prog;
+} luaz_prog_box_t;
 
 /* ============================================================================
  * Bytecode Format (32-bit Register VM Instructions: OP(6) | A(8) | B(9) | C(9))
@@ -271,6 +315,12 @@ struct luaz_state_s {
     void                     *dl_handles[LUAZ_MAX_DL_HANDLES];
     utility_u32_t             dl_handle_count;
     luaz_dl_close_fn_t        dl_close_fn;
+    luaz_coro_t              *active_coro;
+    char                     *search_paths[LUAZ_MAX_SEARCH_PATHS];
+    utility_u32_t             search_path_count;
+    int                       allow_io;
+    luaz_env_getter_fn_t      env_getter;
+    luaz_c_mod_loader_fn_t    c_mod_loader;
 };
 
 /* Internal helpers shared across luaz_*.c */
@@ -278,8 +328,11 @@ void          luaz_proto_destroy(luaz_proto_t *p);
 void          luaz_state_write_out(luaz_state_t *L, const char *s, size_t len);
 luaz_status_t luaz_vm_call_value(luaz_state_t *L, utility_u32_t func_idx,
                                  utility_u32_t nargs, int nresults);
+luaz_status_t luaz_vm_run_to_depth(luaz_state_t *L, utility_u32_t stop_depth);
 luaz_status_t luaz_register_core_libs(luaz_state_t *L);
 luaz_status_t luaz_register_cdef_lib(luaz_state_t *L);
+luaz_status_t luaz_register_coroutine_lib(luaz_state_t *L);
+luaz_status_t luaz_register_module_lib(luaz_state_t *L);
 
 /* Optional Stage-2 dl_handle tracking (called by luaz_dynaloader_posix.c) */
 luaz_status_t luaz_state_track_dl_handle(luaz_state_t *L, void *handle,
