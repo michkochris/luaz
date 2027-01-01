@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 220" width="840" height="220" role="img" aria-label="luaz wide banner logo">
+  <defs>
+    <linearGradient id="wideBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a2436"/>
+      <stop offset="50%" stop-color="#061622"/>
+      <stop offset="100%" stop-color="#040c13"/>
+    </linearGradient>
+    <radialGradient id="emblemGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.30"/>
+      <stop offset="65%" stop-color="#06b6d4" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wideMoon" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="55%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="wideBolt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="60%" stop-color="#e0f7ff"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="70%" stop-color="#06b6d4" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer container -->
+  <rect x="2" y="2" width="836" height="216" rx="18" ry="18" fill="url(#wideBg)" stroke="#06b6d4" stroke-width="2"/>
+  <rect x="7" y="7" width="826" height="206" rx="14" ry="14" fill="none" stroke="#22d3ee" stroke-opacity="0.18" stroke-width="1"/>
+
+  <!-- Subtle precision background grid lines -->
+  <g stroke="#22d3ee" stroke-opacity="0.06" stroke-width="1">
+    <line x1="230" y1="12" x2="230" y2="208"/>
+    <line x1="430" y1="12" x2="430" y2="208"/>
+    <line x1="630" y1="12" x2="630" y2="208"/>
+    <line x1="12" y1="74" x2="828" y2="74"/>
+    <line x1="12" y1="146" x2="828" y2="146"/>
+  </g>
+
+  <!-- Top-right metadata stamp -->
+  <text x="808" y="34" text-anchor="end" font-family="Consolas, Menlo, Monaco, Liberation Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="600" fill="#67e8f9" fill-opacity="0.85" letter-spacing="1.2">GPLv3 // LAYER 0 ARCH-UTILS</text>
+
+  <!-- Left Emblem: Crescent Moon + Lightning Bolt + Orbit -->
+  <g transform="translate(36, 30)">
+    <circle cx="80" cy="80" r="76" fill="url(#emblemGlow)"/>
+    <circle cx="80" cy="80" r="64" fill="#061825" stroke="#06b6d4" stroke-opacity="0.55" stroke-width="2"/>
+    <circle cx="80" cy="80" r="53" fill="none" stroke="#22d3ee" stroke-opacity="0.32" stroke-width="1.8" stroke-dasharray="6 5"/>
+
+    <!-- Crescent moon -->
+    <path d="M 95 36 A 45 45 0 1 0 121 104 A 34 34 0 1 1 95 36 Z" fill="url(#wideMoon)"/>
+
+    <!-- Lightning bolt -->
+    <polygon points="89,31 56,85 79,85 69,130 109,72 85,72" fill="url(#wideBolt)" stroke="#04111a" stroke-width="2.6" stroke-linejoin="round"/>
+
+    <!-- Satellite node -->
+    <circle cx="118" cy="42" r="11" fill="#071926" stroke="#22d3ee" stroke-width="2.5"/>
+    <circle cx="118" cy="42" r="4.8" fill="#ffffff"/>
+  </g>
+
+  <!-- Wordmark & Tagline -->
+  <g transform="translate(232, 0)">
+    <text x="0" y="104" font-family="Segoe UI, Helvetica Neue, Arial, DejaVu Sans, sans-serif" font-size="76" font-weight="800" letter-spacing="-1.5"><tspan fill="#ffffff">lua</tspan><tspan fill="#22d3ee">z</tspan></text>
+
+    <!-- Version badge neatly beside wordmark -->
+    <rect x="168" y="64" width="60" height="24" rx="6" ry="6" fill="#072636" stroke="#06b6d4" stroke-width="1.2"/>
+    <text x="198" y="80" text-anchor="middle" font-family="Consolas, Menlo, Monaco, Liberation Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700" fill="#67e8f9">v1.0</text>
+
+    <!-- Gradient divider -->
+    <rect x="0" y="120" width="560" height="2" fill="url(#accentLine)"/>
+
+    <!-- Subtitle -->
+    <text x="0" y="146" font-family="Consolas, Menlo, Monaco, Liberation Mono, DejaVu Sans Mono, monospace" font-size="15.5" font-weight="700" fill="#e2e8f0" letter-spacing="1.6">MULTI-THREADED MICRO-LUA + C89 FFI</text>
+
+    <!-- Capability Pills -->
+    <g transform="translate(0, 164)" font-family="Consolas, Menlo, Monaco, Liberation Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">
+      <rect x="0" y="0" width="96" height="26" rx="5" ry="5" fill="#072636" stroke="#06b6d4" stroke-width="1.1"/>
+      <text x="48" y="17" text-anchor="middle" fill="#67e8f9">ANSI C89</text>
+
+      <rect x="108" y="0" width="116" height="26" rx="5" ry="5" fill="#072636" stroke="#06b6d4" stroke-width="1.1"/>
+      <text x="166" y="17" text-anchor="middle" fill="#ffffff">MUSL STATIC</text>
+
+      <rect x="236" y="0" width="128" height="26" rx="5" ry="5" fill="#072636" stroke="#06b6d4" stroke-width="1.1"/>
+      <text x="300" y="17" text-anchor="middle" fill="#67e8f9">ZERO LONGJMP</text>
+
+      <rect x="376" y="0" width="156" height="26" rx="5" ry="5" fill="#072636" stroke="#22d3ee" stroke-width="1.2"/>
+      <text x="454" y="17" text-anchor="middle" fill="#ffffff">BUILT-IN FFI.CDEF</text>
+    </g>
+  </g>
+</svg>

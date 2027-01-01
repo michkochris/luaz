@@ -1,0 +1,24 @@
+# Build Outputs & Staging Directories
+_install/
+luaz/_install/
+_build_verify/
+luaz/_build_verify/
+*.o
+*.pic.o
+*.so.o
+*.d
+*.a
+*.so
+*.gcda
+*.gcno
+*.profdata
+*.profraw
+*.log
+*.exe
+
+# IDE & Tooling Caches
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store

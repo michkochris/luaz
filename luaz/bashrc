@@ -1,0 +1,36 @@
+# ==============================================================================
+# luaz — Shell PATH & Binary Autocomplete Helper
+# ==============================================================================
+# Usage (current shell):   source ./bashrc
+# Usage (permanent):       echo "source $(pwd)/bashrc" >> ~/.bashrc
+# ==============================================================================
+
+_luaz_repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+_luaz_bin_dir="${_luaz_repo_dir}/_install/bin"
+
+if [ -d "${_luaz_bin_dir}" ]; then
+    case ":${PATH}:" in
+        *":${_luaz_bin_dir}:"*) ;;
+        *) export PATH="${_luaz_bin_dir}:${PATH}" ;;
+    esac
+fi
+
+_luaz_complete() {
+    local cur opts
+    cur="${COMP_WORDS[COMP_CWORD]}"
+    opts="-e --version -v --help -h"
+
+    if [[ "${cur}" == -* ]]; then
+        COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+        return 0
+    fi
+    COMPREPLY=( $(compgen -f -X '!*.lua' -- "${cur}") )
+    if [ ${#COMPREPLY[@]} -eq 0 ]; then
+        COMPREPLY=( $(compgen -f -- "${cur}") )
+    fi
+}
+
+complete -o filenames -F _luaz_complete luaz
+complete -o filenames -F _luaz_complete luaz-dynamic
+
+unset _luaz_repo_dir _luaz_bin_dir

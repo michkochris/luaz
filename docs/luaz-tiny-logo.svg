@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="luaz icon">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b283b"/>
+      <stop offset="55%" stop-color="#071926"/>
+      <stop offset="100%" stop-color="#040d14"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#06b6d4" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="moonGrad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="55%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="boltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="60%" stop-color="#e0f7ff"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark slate badge -->
+  <rect x="4" y="4" width="120" height="120" rx="26" ry="26" fill="url(#bgGrad)" stroke="#06b6d4" stroke-width="3"/>
+  <rect x="9" y="9" width="110" height="110" rx="21" ry="21" fill="none" stroke="#22d3ee" stroke-opacity="0.25" stroke-width="1"/>
+  <circle cx="64" cy="64" r="52" fill="url(#coreGlow)"/>
+
+  <!-- Subtle orbital ring -->
+  <circle cx="64" cy="64" r="41" fill="none" stroke="#22d3ee" stroke-opacity="0.32" stroke-width="2" stroke-dasharray="6 5"/>
+
+  <!-- Stylized Lua crescent moon -->
+  <path d="M 76 28 A 37 37 0 1 0 98 84 A 28 28 0 1 1 76 28 Z" fill="url(#moonGrad)"/>
+
+  <!-- Omnivault lightning bolt piercing the center -->
+  <polygon points="71,24 44,68 63,68 55,105 88,57 68,57" fill="url(#boltGrad)" stroke="#04111a" stroke-width="2.5" stroke-linejoin="round"/>
+
+  <!-- Orbiting satellite node (classic Lua nod in cyan/white) -->
+  <circle cx="95" cy="33" r="9.5" fill="#071926" stroke="#22d3ee" stroke-width="2.5"/>
+  <circle cx="95" cy="33" r="4.2" fill="#ffffff"/>
+</svg>
